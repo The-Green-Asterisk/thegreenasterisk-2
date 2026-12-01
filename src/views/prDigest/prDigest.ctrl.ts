@@ -1,6 +1,6 @@
 import el from '@elements';
 import PushService from '@services/pushService';
-import { getData } from '@services/request';
+import { getData, postData } from '@services/request';
 import errorPage from '@views/errorPage/errorPage.template';
 import PrDigest, { PrDigestPr, PrDigestSection } from '../../entities/PrDigest';
 
@@ -124,21 +124,67 @@ async function renderDigest() {
         checked.append(make('span', 'The laptop may be asleep, so this could be out of date.'));
     }
 
+    // The refresh rebuilds every card, so focus goes back where it was
+    const focused = focusKey();
+    const pending = new Set(digest.pendingAcks ?? []);
     digestSection.replaceChildren(make('h1', 'PR Digest'), checked);
     for (const [key, heading] of SECTIONS) {
         const prs = digest.prs.filter(pr => pr.section === key);
         if (!prs.length) continue;
         const group = make('div', '', `alert ${key}`);
-        group.append(make('h2', heading), ...prs.map(pr => buildPr(pr, digest.jiraUrl)));
+        group.append(make('h2', heading), ...prs.map(pr => buildPr(pr, pending.has(pr.url), digest.jiraUrl)));
         digestSection.append(group);
     }
     if (!digest.prs.length) digestSection.append(make('p', 'No open PRs.'));
+    restoreFocus(focused);
 }
 
-function buildPr(pr: PrDigestPr, jiraUrl?: string) {
+function focusKey() {
+    const active = document.activeElement as HTMLElement | null;
+    const card = active?.closest<HTMLElement>('el-pr-digest .pr');
+    if (!active || !card?.dataset.url || !active.dataset.focus) return null;
+    return { url: card.dataset.url, focus: active.dataset.focus };
+}
+
+function restoreFocus(key: ReturnType<typeof focusKey>) {
+    if (!key || !digestSection) return;
+    const card = [...digestSection.querySelectorAll<HTMLElement>('.pr')].find(pr => pr.dataset.url === key.url);
+    // An ack that went through leaves its note where the button was
+    const target = card?.querySelector<HTMLElement>(`[data-focus="${key.focus}"]`)
+        ?? (key.focus === 'ack' ? card?.querySelector<HTMLElement>('[data-focus="ack-note"]') : null);
+    target?.focus();
+}
+
+async function acknowledge(pr: PrDigestPr, button: HTMLButtonElement) {
+    const status = el.prDigest?.querySelector<HTMLElement>('.ack-status');
+    button.disabled = true;
+    try {
+        await postData('/ack-pr-digest', { url: pr.url });
+        const note = ackNote();
+        button.replaceWith(note);
+        note.focus();
+        if (status) status.textContent = `${pr.repo} #${pr.number} acknowledged. It clears on the laptop's next check.`;
+    } catch (error: any) {
+        button.disabled = false;
+        button.focus();
+        if (status) status.textContent = `Couldn't acknowledge ${pr.repo} #${pr.number}: ${typeof error === 'string' ? error : 'try again'}.`;
+    }
+}
+
+function ackNote() {
+    const note = make('span', 'Acknowledged, clears on the next check', 'ack-note');
+    note.dataset.focus = 'ack-note';
+    // Focusable only so focus has somewhere to land when the button goes
+    note.tabIndex = -1;
+    return note;
+}
+
+function buildPr(pr: PrDigestPr, ackPending: boolean, jiraUrl?: string) {
     const card = make('article', '', 'pr');
+    card.dataset.url = pr.url;
 
     const link = make('a', `${pr.repo} #${pr.number}`) as HTMLAnchorElement;
+    link.dataset.focus = 'pr';
     if (pr.url.startsWith('https://github.com/')) link.href = pr.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -161,6 +207,7 @@ function buildPr(pr: PrDigestPr, jiraUrl?: string) {
             if (jiraUrl && /^PROV-\d+$/.test(ticket)) {
                 const ticketLink = make('a', ticket) as HTMLAnchorElement;
                 ticketLink.href = `${jiraUrl}/browse/${ticket}`;
+                ticketLink.dataset.focus = `ticket-${ticket}`;
                 ticketLink.target = '_blank';
                 ticketLink.rel = 'noopener noreferrer';
                 tickets.append(ticketLink);
@@ -180,7 +227,21 @@ function buildPr(pr: PrDigestPr, jiraUrl?: string) {
 
     // The draft badge says it, so the status doesn't need to
     const status = pr.draft ? pr.status.replace(/, draft$/, '') : pr.status;
-    card.append(heading, make('p', status, 'status'), events);
+    const statusLine = make('div', '', 'status-line');
+    statusLine.append(make('p', status, 'status'));
+    if (pr.ackable && pr.section !== 'green') {
+        if (ackPending) {
+            statusLine.append(ackNote());
+        } else {
+            const button = make('button', 'Acknowledge', 'ack') as HTMLButtonElement;
+            button.type = 'button';
+            button.dataset.focus = 'ack';
+            button.setAttribute('aria-label', `Acknowledge ${pr.repo} #${pr.number}`);
+            button.addEventListener('click', () => acknowledge(pr, button), { signal: el.signal });
+            statusLine.append(button);
+        }
+    }
+    card.append(heading, statusLine, events);
     return card;
 }
 
