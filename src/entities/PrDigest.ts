@@ -14,6 +14,8 @@ export type PrDigestPr = {
     tickets: string[],
     owners?: string[],
     draft?: boolean,
+    // pr-watch only acks PRs someone else owns
+    ackable?: boolean,
     status: string,
     events: PrDigestEvent[]
 }
@@ -23,7 +25,9 @@ export default class PrDigest {
     constructor(
         public checkedAt: string,
         public prs: PrDigestPr[],
-        public jiraUrl?: string
+        public jiraUrl?: string,
+        // acked here, not yet pulled by pr-watch
+        public pendingAcks?: string[]
     ) { }
 
 }

@@ -7,6 +7,7 @@ const prDigestTemplate = () => html`
         <div class="content-slate">
             <section>
                 <div class="digest"></div>
+                <p class="ack-status visually-hidden" role="status"></p>
                 <div class="push"></div>
             </section>
         </div>

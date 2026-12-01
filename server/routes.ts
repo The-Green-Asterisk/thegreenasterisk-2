@@ -245,6 +245,16 @@ export default class Routes {
         return PrDigestController.saveDigest(req, res);
     }
 
+    @Method('POST')
+    private ['/ack-pr-digest'](req: http.IncomingMessage, res: http.ServerResponse): ResponsePromise {
+        return PrDigestController.ackPr(req, res);
+    }
+
+    @Method('GET')
+    private ['/get-pr-digest-acks'](req: http.IncomingMessage, res: http.ServerResponse): ResponsePromise {
+        return PrDigestController.getAcks(req, res);
+    }
+
     @Method('GET')
     private ['/get-push-key'](req: http.IncomingMessage, res: http.ServerResponse): ResponsePromise {
         return PushController.getPushKey(req, res);
