@@ -93,14 +93,15 @@ el-many-worlds .category-container .view-all-category-btn {
     border-radius: var(--radius);
     border: 1px solid var(--border);
     box-shadow: var(--sm-shadow);
-    background-color: var(--button-bg);
-    color: var(--text);
+    background-color: var(--ui-color);
+    color: var(--text-on-accent);
     font-weight: bold;
     text-decoration: none;
 }
 
 el-many-worlds .category-container .view-all-category-btn:hover {
     filter: brightness(1.1);
+    color: var(--text-on-accent);
     text-decoration: none;
 }
 
