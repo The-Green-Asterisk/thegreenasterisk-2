@@ -14,6 +14,34 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
 
     const segmentDiv = el.divs.id('entity-segments')!;
 
+    const applyEntityUpdate = (res: WorldEntity) => {
+        entity = res;
+        entity.segments = (entity.segments ?? []).filter(segment => segment.isActive !== false);
+        entity.stats = (entity.stats ?? []).filter(stat => stat.isActive !== false);
+    };
+
+    const getSegmentById = (segmentId: number, fallback: Segment): Segment =>
+        entity.segments.find(s => s.id === segmentId) ?? fallback;
+
+    const syncSegment = (updated: Segment) => {
+        const idx = entity.segments.findIndex(s => s.id === updated.id);
+        if (idx !== -1) entity.segments[idx] = updated;
+        else entity.segments.push(updated);
+    };
+
+    const getStatById = (statId: number, fallback: Stat): Stat =>
+        entity.stats.find(s => s.id === statId) ?? fallback;
+
+    const syncStat = (updated: Stat) => {
+        const idx = entity.stats.findIndex(s => s.id === updated.id);
+        if (idx !== -1) entity.stats[idx] = updated;
+        else entity.stats.push(updated);
+    };
+
+    const removeStatFromEntity = (statId: number) => {
+        entity.stats = entity.stats.filter(s => s.id !== statId);
+    };
+
     const sortSegments = (segments: Segment[]) => {
         segments.sort((a, b) => a.displayOrder - b.displayOrder);
         segments.forEach((segment, index) => {
@@ -21,20 +49,22 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
         });
     };
 
-    const createSaveSegmentBtn = (segmentDescription: HTMLElement, segment: Segment, editBtn: HTMLButtonElement) => {
+    const createSaveSegmentBtn = (segmentDescription: HTMLElement, segmentId: number, fallbackSegment: Segment, editBtn: HTMLButtonElement) => {
         const saveBtn = html`<button class="save-segment-btn">Save Segment</button>`;
         saveBtn.addEventListener('click', () => {
+            const currentSegment = getSegmentById(segmentId, fallbackSegment);
             const newDescription = segmentDescription.innerHTML.doubleBreakDivs().stripScripts().trim();
-            if (newDescription && newDescription !== segment.description) {
-                segment.description = newDescription;
-                putData<Segment>('/edit-segment', segment).then((res) => {
-                    segment = res;
+            if (newDescription && newDescription !== currentSegment.description) {
+                currentSegment.description = newDescription;
+                syncSegment(currentSegment);
+                putData<Segment>('/edit-segment', currentSegment).then((res) => {
+                    syncSegment(res);
                 }).catch(error => {
                     alert('Error updating segment: ' + error);
                 });
             }
-            segmentDescription.innerHTML = segment.description
-                ? segment.description
+            segmentDescription.innerHTML = currentSegment.description
+                ? currentSegment.description
                 : 'No description available for this segment.';
             segmentDescription.contentEditable = 'false';
             saveBtn.remove();
@@ -42,6 +72,10 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
         }, { signal: el.signal });
         document.addEventListener('keydown', function handler(e) {
             if (e.key === 'Escape') {
+                const currentSegment = getSegmentById(segmentId, fallbackSegment);
+                segmentDescription.innerHTML = currentSegment.description
+                    ? currentSegment.description
+                    : 'No description available for this segment.';
                 segmentDescription.contentEditable = 'false';
                 saveBtn.remove();
                 editBtn.style.display = 'inline-block';
@@ -57,22 +91,24 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
         editBtn.parentElement!.insertBefore(saveBtn, editBtn.nextSibling);
     };
 
-    const editSegment = (segment: Segment) => (event: Event) => {
+    const editSegment = (segmentId: number, fallbackSegment: Segment) => (event: Event) => {
+        const currentSegment = getSegmentById(segmentId, fallbackSegment);
         const segmentDescription = (event.target as HTMLElement).parentElement!.querySelector('p');
         segmentDescription!.contentEditable = 'true';
-        segmentDescription!.innerHTML = segment.description
-            ? segment.description
+        segmentDescription!.innerHTML = currentSegment.description
+            ? currentSegment.description
             : 'No description available for this segment.';
         segmentDescription!.focus();
         (event.target as HTMLButtonElement).style.display = 'none';
 
-        createSaveSegmentBtn(segmentDescription!, segment, event.target as HTMLButtonElement);
+        createSaveSegmentBtn(segmentDescription!, segmentId, currentSegment, event.target as HTMLButtonElement);
     };
 
-    const deleteSegment = (segment: Segment) => (event: Event) => {
-        if (confirm(`Are you sure you want to delete the segment "${segment.name}"? This action cannot be undone.`)) {
-            delData<void>('/delete-segment', segment).then(() => {
-                entity.segments = entity.segments.filter(s => s.id !== segment.id);
+    const deleteSegment = (segmentId: number, fallbackSegment: Segment) => (event: Event) => {
+        const currentSegment = getSegmentById(segmentId, fallbackSegment);
+        if (confirm(`Are you sure you want to delete the segment "${currentSegment.name}"? This action cannot be undone.`)) {
+            delData<void>('/delete-segment', currentSegment).then(() => {
+                entity.segments = entity.segments.filter(s => s.id !== currentSegment.id);
                 (event.target as HTMLButtonElement).parentElement!.remove();
             }).catch(error => {
                 alert('Error deleting segment: ' + error);
@@ -100,11 +136,11 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
         `;
 
         const editSegmentBtn = segmentContent.querySelector('.edit-segment-btn') as HTMLButtonElement | undefined;
-        if (editSegmentBtn) editSegmentBtn.addEventListener('click', editSegment(segment), { signal: el.signal });
+        if (editSegmentBtn) editSegmentBtn.addEventListener('click', editSegment(segment.id, segment), { signal: el.signal });
         const deleteSegmentBtn = segmentContent.querySelector('.delete-segment-btn') as HTMLButtonElement | undefined;
-        if (deleteSegmentBtn) deleteSegmentBtn.addEventListener('click', deleteSegment(segment), { signal: el.signal });
+        if (deleteSegmentBtn) deleteSegmentBtn.addEventListener('click', deleteSegment(segment.id, segment), { signal: el.signal });
 
-        const btn = el.buttons.id('add-segment-btn');
+        const btn = segmentDiv.querySelector('#add-segment-btn');
         if (btn) {
             btn.insertAdjacentElement('beforebegin', segmentContent)
         } else {
@@ -122,7 +158,7 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
         if (entity.stats.length > 0) {
             statsList.innerHTML = ''
             entity.stats.forEach(stat => {
-                const statItem = buildStatItem(stat);
+                const statItem = buildStatItem(stat, getStatById, syncStat, removeStatFromEntity);
                 statsList.appendChild(statItem);
             });
         } else {
@@ -160,7 +196,7 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
                     if (newDescription && newDescription !== entity.description) {
                         entity.description = newDescription;
                         putData<WorldEntity>('/edit-entity', entity).then((res) => {
-                            entity = res;
+                            applyEntityUpdate(res);
                         }).catch(error => {
                             alert('Error updating entity description: ' + error);
                         });
@@ -195,7 +231,7 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
                 if (newShortDesc && newShortDesc !== entity.shortDescription) {
                     entity.shortDescription = newShortDesc.stripScripts();
                     putData<WorldEntity>('/edit-entity', entity).then((res) => {
-                        entity = res;
+                        applyEntityUpdate(res);
                     }).catch(error => {
                         alert('Error updating short description: ' + error);
                     });
@@ -207,13 +243,19 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
             addSegmentBtn.addEventListener('click', () => {
                 const segmentName = prompt('Enter segment name:')?.trim();
                 if (segmentName) {
-                    const newSegment = new Segment(segmentName.stripScripts(), '', entity.segments.length + 1);
+                    const existingIds = new Set(entity.segments.map(s => s.id).filter(Boolean));
+                    const nextOrder = entity.segments.reduce((max, s) => Math.max(max, s.displayOrder ?? 0), 0) + 1;
+                    const newSegment = new Segment(segmentName.stripScripts(), '', nextOrder);
                     entity.segments.push(newSegment);
                     putData<WorldEntity>('/edit-entity', entity).then((res) => {
-                        entity = res;
-                        newSegment.id = res.segments[res.segments.length - 1].id;
-                        createSegmentElement(newSegment);
+                        applyEntityUpdate(res);
+                        const savedSegment = entity.segments.find(s => s.id && !existingIds.has(s.id))
+                            ?? entity.segments[entity.segments.length - 1];
+                        if (savedSegment) {
+                            createSegmentElement(savedSegment);
+                        }
                     }).catch(error => {
+                        entity.segments = entity.segments.filter(s => s !== newSegment);
                         alert('Error adding new segment: ' + error);
                         console.error(error);
                     });
@@ -229,8 +271,8 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
                     postData<Stat>('/add-stat', new Stat(statName, statValue, true, entity)).then(response => {
                         const noStatsMessage = statsList.querySelector('#no-stats-msg');
                         if (noStatsMessage) noStatsMessage.remove();
-                        entity.stats.push(response);
-                        const statItem = buildStatItem(response);
+                        syncStat(response);
+                        const statItem = buildStatItem(response, getStatById, syncStat, removeStatFromEntity);
                         statsList.appendChild(statItem);
                     }).catch(error => {
                         alert('Error creating stat: ' + error);
@@ -245,7 +287,7 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
             entityThumbnail.style.cursor = 'pointer';
             if (!entity.entityImgUrl) {
                 entityThumbnail.title = 'Click to change entity image';
-                entityThumbnail.addEventListener('click', () => uploadImage(entity, entityThumbnail), { signal: el.signal });
+                entityThumbnail.addEventListener('click', () => uploadImage(entity, entityThumbnail, applyEntityUpdate), { signal: el.signal });
             }
 
             const removeImageBtn = html`<button id="remove-entity-image-btn">Remove Image</button>`;
@@ -257,11 +299,11 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
                 if (confirm('Are you sure you want to remove the entity image?')) {
                     entity.entityImgUrl = '';
                     putData<WorldEntity>('/edit-entity', entity).then((res) => {
-                        entity = res;
+                        applyEntityUpdate(res);
                         entityThumbnail.src = '/storage/images/default-thumbnail.jpg';
                         entityThumbnail.style.cursor = 'pointer';
                         entityThumbnail.title = 'Click to change entity image';
-                        entityThumbnail.addEventListener('click', () => uploadImage(entity, entityThumbnail), { signal: el.signal });
+                        entityThumbnail.addEventListener('click', () => uploadImage(entity, entityThumbnail, applyEntityUpdate), { signal: el.signal });
                     }).catch(error => {
                         alert('Error removing entity image: ' + error);
                     });
@@ -292,7 +334,7 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
                     }).filter(user => user !== undefined) as User[];
                     entity.editors = selectedUsers;
                     putData<WorldEntity>('/edit-entity', entity).then((res) => {
-                        entity = res;
+                        applyEntityUpdate(res);
                     }).catch(error => {
                         alert('Error updating entity editors: ' + error);
                     });
@@ -324,7 +366,8 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
                         }
                     });
                     try {
-                        await putData<Segment[]>('/edit-segments', updates);
+                        const savedSegments = await putData<Segment[]>('/edit-segments', updates);
+                        savedSegments?.forEach(syncSegment);
                     } catch (error) {
                         alert('Error saving new segment order: ' + error);
                     }
@@ -340,7 +383,13 @@ export default async function worldEntityCtrl(entity: WorldEntity, category: Cat
     setupEditorControls();
 }
 
-const buildStatItem = (stat: Stat) => {
+const buildStatItem = (
+    stat: Stat,
+    getStatById: (id: number, fallback: Stat) => Stat,
+    onStatUpdated: (updated: Stat) => void,
+    onStatDeleted: (statId: number) => void
+) => {
+    const statId = stat.id;
     const editDeleteStat = `
         <span style="display:flex;gap:5px;">
             <span class="fa fa-pencil" title="Edit Stat" style="cursor: pointer;"></span>
@@ -357,14 +406,16 @@ const buildStatItem = (stat: Stat) => {
     el.checkAdmin(() => {
         const editBtn = statElement.querySelector('.fa-pencil') as HTMLElement;
         editBtn.addEventListener('click', () => {
-            const newName = prompt('Enter new stat name:', stat.name)?.trim();
-            const newValue = prompt('Enter new stat value:', stat.value)?.trim();
-            if (newName && newValue && (newName !== stat.name || newValue !== stat.value)) {
-                stat.name = newName.stripScripts();
-                stat.value = newValue.stripScripts();
-                putData<Stat>('/edit-stat', stat).then((res) => {
-                    stat = res;
-                    statElement.querySelector('span')!.innerHTML = `<b>${escapeHtml(stat.name)}:</b> ${escapeHtml(stat.value)}`;
+            const currentStat = getStatById(statId, stat);
+            const newName = prompt('Enter new stat name:', currentStat.name)?.trim();
+            const newValue = prompt('Enter new stat value:', currentStat.value)?.trim();
+            if (newName && newValue && (newName !== currentStat.name || newValue !== currentStat.value)) {
+                currentStat.name = newName.stripScripts();
+                currentStat.value = newValue.stripScripts();
+                onStatUpdated(currentStat);
+                putData<Stat>('/edit-stat', currentStat).then((res) => {
+                    onStatUpdated(res);
+                    statElement.querySelector('span')!.innerHTML = `<b>${escapeHtml(res.name)}:</b> ${escapeHtml(res.value)}`;
                 }).catch(error => {
                     alert('Error updating stat: ' + error);
                 });
@@ -373,8 +424,10 @@ const buildStatItem = (stat: Stat) => {
 
         const deleteBtn = statElement.querySelector('.fa-times') as HTMLElement;
         deleteBtn.addEventListener('click', () => {
-            if (confirm(`Are you sure you want to delete the stat "${stat.name}"? This action cannot be undone.`)) {
-                delData<void>('/delete-stat', stat).then(() => {
+            const currentStat = getStatById(statId, stat);
+            if (confirm(`Are you sure you want to delete the stat "${currentStat.name}"? This action cannot be undone.`)) {
+                delData<void>('/delete-stat', currentStat).then(() => {
+                    onStatDeleted(currentStat.id);
                     statElement.parentElement!.querySelectorAll('li').length === 1 &&
                         statElement.parentElement!.appendChild(
                             html`<li id="no-stats-msg">This Entity Has No Stats</li>`
@@ -390,7 +443,7 @@ const buildStatItem = (stat: Stat) => {
     return statElement;
 }
 
-const uploadImage = (entity: WorldEntity, entityThumbnail: HTMLImageElement) => {
+const uploadImage = (entity: WorldEntity, entityThumbnail: HTMLImageElement, onEntityUpdate: (res: WorldEntity) => void) => {
     const fileInput = html`<input type="file" accept="image/*" style="display: none;" />` as HTMLInputElement;
     el.body.appendChild(fileInput);
     fileInput.addEventListener('change', () => {
@@ -399,8 +452,8 @@ const uploadImage = (entity: WorldEntity, entityThumbnail: HTMLImageElement) => 
             FileService.uploadFile(file, 'images').then(filePath => {
                 entity.entityImgUrl = filePath;
                 putData<WorldEntity>('/edit-entity', entity).then((res) => {
-                    entity = res;
-                    entityThumbnail.src = entity.entityImgUrl;
+                    onEntityUpdate(res);
+                    entityThumbnail.src = res.entityImgUrl;
                     entityThumbnail.title = 'Click to enlarge image';
                 }).catch(error => {
                     alert('Error updating entity with new image URL: ' + error);

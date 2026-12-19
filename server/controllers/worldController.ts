@@ -410,7 +410,7 @@ export default class WorldController extends BaseController {
                 };
             }
 
-            if (existingEntity.entityImgUrl !== updatedEntity.entityImgUrl && existingEntity.entityImgUrl) {
+            if (updatedEntity.entityImgUrl !== undefined && existingEntity.entityImgUrl !== updatedEntity.entityImgUrl && existingEntity.entityImgUrl) {
                 let fileName = existingEntity.entityImgUrl.split('/').pop()!;
                 fileName = fileName.split('.').slice(0, -1).join('.');
                 StorageService.deleteFileRemote(fileName);
@@ -420,6 +420,9 @@ export default class WorldController extends BaseController {
 
             const mergedEntity = worldEntityRepository.merge(existingEntity, updatedEntity);
             const savedEntity = await worldEntityRepository.save(mergedEntity);
+            if (savedEntity.segments) {
+                savedEntity.segments = savedEntity.segments.filter(segment => segment.isActive);
+            }
             return {
                 response: JSON.stringify(savedEntity),
                 status: 200
