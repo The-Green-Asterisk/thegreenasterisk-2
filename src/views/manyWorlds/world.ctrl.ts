@@ -41,13 +41,16 @@ export default async function world(world: World) {
         if (categories?.length > 0) {
             categoriesContainer.innerHTML = '';
             categories.forEach(category => {
+                const categoryUrl = `/many-worlds/world/${world.id}/category/${escapeHtml(category.id)}`;
+                const categoryName = escapeHtml(category.name);
                 const categoryDiv = html`
                     <div class="category-container">
-                        <a href="/many-worlds/world/${world.id}/category/${escapeHtml(category.id)}"><h2>${escapeHtml(category.name)}</h2></a>
+                        <a href="${categoryUrl}"><h2>${categoryName}</h2></a>
                         <small style="text-align: center;display: block;width: 100%;">
                             <i>random selection of ${category.worldEntities.length} entries in this category</i>
                         </small>
                         <ul class="entity-list"></ul>
+                        <a class="view-all-category-btn" href="${categoryUrl}">View All ${categoryName}</a>
                     </div>
                 `;
                 const entityList = categoryDiv.querySelector('.entity-list')!;
@@ -56,7 +59,7 @@ export default async function world(world: World) {
                     categoryDiv.replaceChild(noEntitiesMsg, entityList);
                 } else {
                     category.worldEntities.forEach(entity => {
-                        const entityItem = html`<li><a href="/many-worlds/world/${world.id}/category/${escapeHtml(category.id)}/entity/${entity.id}">${escapeHtml(entity.name)}</a>: ${entity.shortDescription}</li>`;
+                        const entityItem = html`<li><a href="${categoryUrl}/entity/${entity.id}">${escapeHtml(entity.name)}</a>: ${entity.shortDescription}</li>`;
                         entityList.appendChild(entityItem);
                     });
                 }
@@ -75,10 +78,13 @@ export default async function world(world: World) {
                     postData<Category>('/create-category', newCategory).then(response => {
                         const noCatsMsg = el.paragraphs.id('no-categories');
                         if (noCatsMsg) noCatsMsg.remove();
+                        const categoryUrl = `/many-worlds/world/${world.id}/category/${escapeHtml(response.id)}`;
+                        const categoryName = escapeHtml(response.name);
                         const categoryDiv = html`
                             <div class="category-container">
-                                <a href="/many-worlds/world/${world.id}/category/${response.id}"><h2>${escapeHtml(response.name)}</h2></a>
+                                <a href="${categoryUrl}"><h2>${categoryName}</h2></a>
                                 <p>No entities available in this category.</p>
+                                <a class="view-all-category-btn" href="${categoryUrl}">View All ${categoryName}</a>
                             </div>
                         `;
                         categoriesContainer.appendChild(categoryDiv);
