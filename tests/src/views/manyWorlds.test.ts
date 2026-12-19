@@ -84,4 +84,77 @@ describe('manyWorlds controller', () => {
         expect(tabs[0].classList.contains('active')).toBe(false);
         expect(tabs[1].classList.contains('active')).toBe(true);
     });
+
+    it('renders a View All link button at the bottom of each category container', async () => {
+        const worlds = [{ id: 1, name: 'Cronus', description: 'A fractured world.' }];
+        const categories = [
+            {
+                id: 10,
+                name: 'Locations',
+                worldEntities: [
+                    { id: 100, name: 'Ironspire', shortDescription: 'A forged citadel.' },
+                ],
+            },
+            {
+                id: 11,
+                name: 'Factions <script>alert(1)</script>',
+                worldEntities: [],
+            },
+        ];
+        mockGetData.mockImplementation((url: string) => {
+            if (url === '/get-worlds') return Promise.resolve(worlds);
+            if (url === '/get-categories') return Promise.resolve(categories);
+            return Promise.resolve([]);
+        });
+
+        await manyWorlds({ world: 1 });
+        await Promise.resolve();
+
+        const containers = Array.from(document.querySelectorAll('.category-container'));
+        expect(containers).toHaveLength(2);
+
+        const firstBtn = containers[0].lastElementChild as HTMLAnchorElement;
+        expect(firstBtn.tagName).toBe('A');
+        expect(firstBtn.classList.contains('view-all-category-btn')).toBe(true);
+        expect(firstBtn.getAttribute('href')).toBe('/many-worlds/world/1/category/10');
+        expect(firstBtn.textContent).toBe('View All Locations');
+
+        const secondBtn = containers[1].lastElementChild as HTMLAnchorElement;
+        expect(secondBtn.tagName).toBe('A');
+        expect(secondBtn.classList.contains('view-all-category-btn')).toBe(true);
+        expect(secondBtn.getAttribute('href')).toBe('/many-worlds/world/1/category/11');
+        expect(secondBtn.textContent).toBe('View All Factions <script>alert(1)</script>');
+        expect(containers[1].querySelector('script')).toBeNull();
+    });
+
+    it('includes the View All link button when an admin adds a new category', async () => {
+        el.currentUser = { id: 1, isAdmin: true } as any;
+        const worlds = [{ id: 1, name: 'Cronus', description: 'A fractured world.' }];
+        mockGetData.mockImplementation((url: string) => {
+            if (url === '/get-worlds') return Promise.resolve(worlds);
+            if (url === '/get-categories') return Promise.resolve([]);
+            return Promise.resolve([]);
+        });
+        mockPostData.mockResolvedValueOnce({ id: 25, name: 'Artifacts' });
+        const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Artifacts');
+
+        await manyWorlds({ world: 1 });
+        await vi.waitFor(() => {
+            expect(document.querySelector('#add-category-btn')).not.toBeNull();
+        });
+
+        (document.querySelector('#add-category-btn') as HTMLButtonElement).click();
+        await vi.waitFor(() => {
+            expect(document.querySelector('.category-container')).not.toBeNull();
+        });
+
+        const container = document.querySelector('.category-container')!;
+        const viewAllBtn = container.lastElementChild as HTMLAnchorElement;
+        expect(viewAllBtn.tagName).toBe('A');
+        expect(viewAllBtn.classList.contains('view-all-category-btn')).toBe(true);
+        expect(viewAllBtn.getAttribute('href')).toBe('/many-worlds/world/1/category/25');
+        expect(viewAllBtn.textContent).toBe('View All Artifacts');
+
+        promptSpy.mockRestore();
+    });
 });

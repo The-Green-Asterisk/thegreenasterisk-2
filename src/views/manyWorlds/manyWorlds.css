@@ -55,6 +55,8 @@ el-many-worlds #world-categories {
 }
 
 el-many-worlds .category-container {
+    display: flex;
+    flex-direction: column;
     border-radius: var(--radius-lg);
     box-shadow: var(--md-shadow);
     margin: 10px;
@@ -81,6 +83,34 @@ el-many-worlds .category-container p {
 
 el-many-worlds .category-container .entity-list {
     padding: 0 20px 0 40px;
+}
+
+el-many-worlds .category-container .view-all-category-btn {
+    display: block;
+    text-align: center;
+    margin: auto 12px 12px;
+    padding: 8px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--sm-shadow);
+    background-color: var(--button-bg);
+    color: var(--text);
+    font-weight: bold;
+    text-decoration: none;
+}
+
+el-many-worlds .category-container .view-all-category-btn:hover {
+    filter: brightness(1.1);
+    text-decoration: none;
+}
+
+el-many-worlds .category-container .view-all-category-btn:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+}
+
+el-many-worlds .category-container .view-all-category-btn:active {
+    transform: scale(0.98);
 }
 
 el-many-worlds #world-description {
