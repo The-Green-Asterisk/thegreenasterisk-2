@@ -130,6 +130,13 @@ export default async function manyWorlds(pathParams: Record<string, number>) {
             }
         }
 
+        if (worlds.length > 0) {
+            const firstWorld = worlds[0];
+            renderWorld(firstWorld);
+            history.replaceState({ world: firstWorld }, '', `/many-worlds/world/${firstWorld.id}`);
+            return;
+        }
+
         // Default Fallback
         contentSection.appendChild(defaultContent);
         history.replaceState({}, '', `/many-worlds`);
