@@ -1,5 +1,6 @@
 import http from "http";
 import AppDataSource from "services/database";
+import { Brackets } from "typeorm";
 import { Category } from "services/database/entity/Category";
 import { Segment } from "services/database/entity/Segment";
 import { Stat } from "services/database/entity/Stat";
@@ -290,6 +291,57 @@ export default class WorldController extends BaseController {
             };
         } catch (error) {
             console.error("Error fetching entities:", error);
+            return {
+                response: JSON.stringify('Internal Server Error'),
+                status: 500
+            };
+        }
+    }
+
+    public static async searchEntities(req: http.IncomingMessage, res: http.ServerResponse) {
+        const { worldId, q } = this.parseUrlQuery(req.url);
+        const parsedWorldId = Number(worldId);
+        if (!worldId || Array.isArray(worldId) || isNaN(parsedWorldId) || parsedWorldId <= 0) {
+            return {
+                response: JSON.stringify('Invalid worldId parameter'),
+                status: 400
+            };
+        }
+
+        const search = typeof q === 'string' ? q.trim() : '';
+        if (!search) {
+            return {
+                response: JSON.stringify([]),
+                status: 200
+            };
+        }
+
+        try {
+            const worldEntityRepository = AppDataSource.getRepository(WorldEntity);
+            const pattern = `%${search.toLowerCase()}%`;
+
+            const entities = await worldEntityRepository
+                .createQueryBuilder('entity')
+                .leftJoinAndSelect('entity.tags', 'tags')
+                .leftJoinAndSelect('entity.categories', 'categories')
+                .innerJoin('entity.worlds', 'world')
+                .where('world.id = :worldId', { worldId: parsedWorldId })
+                .andWhere(new Brackets(qb => {
+                    qb.where('LOWER(entity.name) LIKE :pattern', { pattern })
+                        .orWhere('LOWER(entity.shortDescription) LIKE :pattern', { pattern })
+                        .orWhere('LOWER(entity.description) LIKE :pattern', { pattern })
+                        .orWhere('LOWER(tags.name) LIKE :pattern', { pattern });
+                }))
+                .orderBy('entity.name', 'ASC')
+                .take(50)
+                .getMany();
+
+            return {
+                response: JSON.stringify(entities),
+                status: 200
+            };
+        } catch (error) {
+            console.error("Error searching world entities:", error);
             return {
                 response: JSON.stringify('Internal Server Error'),
                 status: 500

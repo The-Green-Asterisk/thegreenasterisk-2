@@ -326,6 +326,120 @@ el-many-worlds .fa-grip-lines {
     cursor: grab;
 }
 
+el-many-worlds #world-search {
+    width: 100%;
+    padding: 15px 20px 5px;
+    box-sizing: border-box;
+}
+
+el-many-worlds .world-search-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+el-many-worlds .world-search-icon {
+    position: absolute;
+    left: 12px;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+el-many-worlds #world-search-input {
+    width: 100%;
+    padding: 10px 38px 10px 36px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-mid);
+    background-color: var(--surface-alt);
+    color: var(--text);
+    font: inherit;
+    box-sizing: border-box;
+}
+
+el-many-worlds #world-search-input:focus {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 1px;
+}
+
+el-many-worlds #world-search-clear {
+    position: absolute;
+    right: 8px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+}
+
+el-many-worlds #world-search-clear:hover {
+    color: var(--text);
+}
+
+el-many-worlds #world-search-results {
+    margin-top: 12px;
+}
+
+el-many-worlds .world-search-count,
+el-many-worlds .world-search-empty {
+    margin: 4px 0 10px;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+el-many-worlds .world-search-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+el-many-worlds .world-search-link {
+    display: block;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--surface-alt);
+    box-shadow: var(--sm-shadow);
+    text-decoration: none;
+    color: var(--text);
+}
+
+el-many-worlds .world-search-link:hover {
+    background-color: var(--surface-hover);
+    border-color: var(--border-strong);
+    text-decoration: none;
+}
+
+el-many-worlds .world-search-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+el-many-worlds .world-search-category {
+    font-size: 0.8rem;
+    padding: 2px 8px;
+    border-radius: var(--radius);
+    background-color: var(--ui-color);
+    color: var(--text-on-accent);
+}
+
+el-many-worlds .world-search-desc {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+}
+
+el-many-worlds .hidden {
+    display: none !important;
+}
+
 @media screen and (min-width: 768px) {
     el-many-worlds .category-container {
         width: calc(50% - 22px);

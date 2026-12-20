@@ -171,6 +171,11 @@ export default class Routes {
         return WorldController.getWorldEntity(req, res);
     }
 
+    @Method('GET')
+    private ['/search-world-entities'](req: http.IncomingMessage, res: http.ServerResponse): ResponsePromise {
+        return WorldController.searchEntities(req, res);
+    }
+
     @Method('PUT')
     private ['/edit-entity'](req: http.IncomingMessage, res: http.ServerResponse): ResponsePromise {
         return WorldController.editEntity(req, res);

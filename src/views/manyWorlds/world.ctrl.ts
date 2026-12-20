@@ -1,6 +1,6 @@
 import { escapeHtml } from "@services/escape";
 import el from "@elements";
-import { Category, World } from "@entities";
+import { Category, World, WorldEntity } from "@entities";
 import Helpers from "@services/helpers";
 import { getData, postData, putData } from "@services/request";
 import commentSection from "@views/commentSection/commentSection.ctrl";
@@ -97,8 +97,129 @@ export default async function world(world: World) {
         });
     };
 
+    const setupSearch = () => {
+        const searchInput = el.inputs.id('world-search-input');
+        const clearBtn = el.buttons.id('world-search-clear');
+        const resultsContainer = el.divs.id('world-search-results');
+        if (!searchInput || !resultsContainer) return;
+
+        let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+        let searchSeq = 0;
+
+        const clearSearch = () => {
+            if (debounceTimer) clearTimeout(debounceTimer);
+            searchSeq++;
+            searchInput.value = '';
+            clearBtn?.classList.add('hidden');
+            resultsContainer.innerHTML = '';
+            resultsContainer.classList.add('hidden');
+            categoriesContainer.classList.remove('hidden');
+        };
+
+        const renderResults = (query: string, entities: WorldEntity[]) => {
+            resultsContainer.innerHTML = '';
+            resultsContainer.classList.remove('hidden');
+            categoriesContainer.classList.add('hidden');
+
+            if (entities.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'world-search-empty';
+                empty.textContent = `No entries found for "${query}".`;
+                resultsContainer.appendChild(empty);
+                return;
+            }
+
+            const count = document.createElement('p');
+            count.className = 'world-search-count';
+            count.textContent = `${entities.length}${entities.length === 50 ? '+' : ''} matching ${entities.length === 1 ? 'entry' : 'entries'}`;
+            resultsContainer.appendChild(count);
+
+            const list = document.createElement('ul');
+            list.className = 'world-search-list';
+
+            entities.forEach(entity => {
+                const category = entity.categories?.[0];
+                const item = document.createElement('li');
+                item.className = 'world-search-item';
+
+                const link = document.createElement('a');
+                link.className = 'world-search-link';
+                link.href = category
+                    ? `/many-worlds/world/${world.id}/category/${category.id}/entity/${entity.id}`
+                    : `/many-worlds/world/${world.id}`;
+
+                const header = document.createElement('div');
+                header.className = 'world-search-item-header';
+
+                const nameEl = document.createElement('strong');
+                nameEl.textContent = entity.name;
+                header.appendChild(nameEl);
+
+                if (category) {
+                    const badge = document.createElement('span');
+                    badge.className = 'world-search-category';
+                    badge.textContent = category.name;
+                    header.appendChild(badge);
+                }
+
+                link.appendChild(header);
+
+                if (entity.shortDescription) {
+                    const desc = document.createElement('p');
+                    desc.className = 'world-search-desc';
+                    desc.textContent = entity.shortDescription;
+                    link.appendChild(desc);
+                }
+
+                item.appendChild(link);
+                list.appendChild(item);
+            });
+
+            resultsContainer.appendChild(list);
+        };
+
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.trim();
+            clearBtn?.classList.toggle('hidden', !searchInput.value);
+
+            if (debounceTimer) clearTimeout(debounceTimer);
+            if (!query) {
+                clearSearch();
+                return;
+            }
+
+            const seq = ++searchSeq;
+            debounceTimer = setTimeout(async () => {
+                try {
+                    const entities = await getData<WorldEntity[]>('/search-world-entities', {
+                        worldId: world.id,
+                        q: query
+                    });
+                    if (seq !== searchSeq) return;
+                    renderResults(query, entities);
+                } catch (error) {
+                    if (seq !== searchSeq) return;
+                    console.error('Error searching world entities:', error);
+                }
+            }, 250);
+        }, { signal: el.signal });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && searchInput.value) {
+                e.preventDefault();
+                clearSearch();
+            }
+        }, { signal: el.signal });
+
+        clearBtn?.addEventListener('click', () => {
+            clearSearch();
+            searchInput.focus();
+        }, { signal: el.signal });
+    };
+
     // --- Execution ---
     setupAdminDescription();
+    setupSearch();
     await renderCategories();
     setupAdminCategories();
 }
