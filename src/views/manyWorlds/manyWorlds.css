@@ -362,6 +362,12 @@ el-many-worlds #world-search-input:focus {
     outline-offset: 1px;
 }
 
+el-many-worlds #world-search-input::-webkit-search-cancel-button,
+el-many-worlds #world-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
 el-many-worlds #world-search-clear {
     position: absolute;
     right: 8px;
